@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -79,6 +80,38 @@ func LoadBytes(data []byte) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// ValidateTaskEncoding checks whether an assigned task can be written to
+// markdown and read back without losing fields. Import uses it before Save
+// so unrepresentable input (including overlong lines) cannot damage a store.
+func ValidateTaskEncoding(t model.Task) error {
+	var buf bytes.Buffer
+	renderTask(&buf, t)
+	s, err := LoadBytes(buf.Bytes())
+	if err != nil {
+		return fmt.Errorf("cannot read task as markdown: %w", err)
+	}
+	if len(s.Tasks) != 1 || !sameTaskFields(t, s.Tasks[0]) {
+		return fmt.Errorf("markdown storage would change task fields")
+	}
+	return nil
+}
+
+func sameTaskFields(a, b model.Task) bool {
+	return a.ID == b.ID && a.Title == b.Title && a.Done == b.Done &&
+		a.Pinned == b.Pinned && a.Priority == b.Priority &&
+		equalOptionalTime(a.Due, b.Due) && equalOptionalTime(a.WaitUntil, b.WaitUntil) &&
+		slices.Equal(a.Tags, b.Tags) && a.Notes == b.Notes &&
+		a.Created.Equal(b.Created) && equalOptionalTime(a.Started, b.Started) &&
+		equalOptionalTime(a.Completed, b.Completed) && slices.Equal(a.DependsOn, b.DependsOn)
+}
+
+func equalOptionalTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 // Save atomically writes the store back to disk.

@@ -49,6 +49,7 @@ func NewRoot() *cobra.Command {
 		newCountCmd(),
 		newStatsCmd(),
 		newExportCmd(),
+		newImportCmd(),
 		newArchiveCmd(),
 		newPurgeCmd(),
 		newCompletionCmd(),

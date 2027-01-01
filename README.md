@@ -7,7 +7,7 @@ Inspired by [HxX2/todocli](https://github.com/HxX2/todocli).
 ## Features
 
 - TUI with sectioned sections (Overdue / Today / Upcoming / No Due / Done), progress bar, and fuzzy search.
-- CLI for scripting: `add`, `ls`, `done`, `undo`, `rm`, `edit`, `next`, `stats`, `export`.
+- CLI for scripting: `add`, `ls`, `done`, `undo`, `rm`, `edit`, `next`, `stats`, `export`, `import`.
 - Markdown storage. Readable in any editor, diffable in git, salvageable if a process crashes mid-write.
 - Walks up from `$PWD` to find the nearest `.tsk.md`, like a `.git` directory. Falls back to `~/.tsk/global.md`.
 - Respects `NO_COLOR`.
@@ -46,10 +46,40 @@ tsk next # highest-priority undone
 tsk count --overdue # scriptable count for prompts/status bars
 tsk stats
 tsk export --json > tasks.json
+tsk import tasks.json --dry-run # preview an append
 tsk export --format markdown # shareable markdown
 tsk archive --older-than 30d # tidy old completed tasks
 tsk # launch the TUI
 ```
+
+### Importing backups
+
+Restore or transfer tasks from an existing JSON or JSONL export:
+
+```
+tsk export --json > backup.json
+tsk --file restored.tsk.md import backup.json
+tsk export --jsonl | tsk --file restored.tsk.md import --dry-run -
+```
+
+Import auto-detects JSON arrays and newline-delimited JSON (or accepts
+`--format json|jsonl`). Use `-` or omit the filename to read stdin.
+Records use the export's task-object format (non-negative `ID` and
+nonempty `Title` are required). Positive IDs must be unique; zero IDs
+from hand-edited tasks without assigned IDs are supported. Other task
+fields retain the usual markdown storage semantics; input that would
+lose fields during markdown serialization (such as an overlong line)
+is rejected.
+
+Imported tasks append to the current store and receive new sequential
+IDs after the existing maximum. Dependencies between imported tasks are
+remapped; dependencies outside that backup are skipped, even when an
+old ID matches an existing destination task. The summary reports how
+many references were remapped or skipped. Existing tasks are not
+replaced. `--dry-run` validates the same input without saving, and a
+validation failure leaves the store and its undo snapshot untouched.
+A successful import can be undone with `tsk undo-last` if the store
+already existed.
 
 ### Archiving and purging
 
